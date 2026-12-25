@@ -39,30 +39,24 @@
 - `10:22:12.860` `Displayed com.stv.appdaemon/.ui.DaemonActivity: +5s355ms`
 - `10:22:15.400` `Displayed com.letv.lekids/...HomeActivity: +7s542ms (total +686ms)`（新进程 pid 2333，冷启动）
 
-### 根因（源码对照）
+### 根因（源码对照，偶发竞态）
 
-- Aerial 自带屏保（`screensaver_minutes=2`，我们之前设的）到时：`HomeActivity.C()` 创建 `T1` 屏保视图（`T1.f330u = Executors.newSingleThreadExecutor()`），屏保被退出时 `HomeActivity.g()` 调用 `t1.f330u.shutdownNow()` 并移除视图。
-- 但 `T1` 里已排队的回调 `M1.run()` 还会执行 → `T1.d()`（`T1.java:446`）调用 `this.f330u.execute(new L(...))` → 线程池已 Terminated → `RejectedExecutionException` 抛到主线程 → 崩溃。
-- 触发条件：屏保启动/退出附近有挂起的加载回调（例如进入屏保后马上被某事件打断）。本次在 10:22:06.5 左右有 `Remote: open hidraw device`（遥控器 HID 重连）等事件。
-- 这是 Aerial Lite 1.55 自身的竞态 bug，不是系统问题；但导致 **HOME 重启 + 冷启 Aerial 7.5s**，体感“开机后又卡一下”。
-
-### 处理建议
-
-1. **把 Aerial 内部屏保关掉**：`settings.xml` → `screensaver_minutes=0`（设置里选“从不”）。这样不会再创建 `T1`，从根上避开该崩溃；且我们已禁用系统广告屏保、`screen_off_timeout=-2`，并不需要 Aerial 内部定时屏保。
-2. 或者在 smali 层修 `T1.d()`：在 `f330u.execute` 外包 `try { } catch (RejectedExecutionException e) { }`（或先判断 `f330u.isShutdown()` 直接 return），但需重签 APK，暂未做。
+- Aerial 自带屏保（`screensaver_minutes=2`）到时 `HomeActivity.C()` 创建 `T1` 屏保；照片屏保下 `T1.d()` 把照片加载任务 `L(...,8)` 提交到单线程池 `f330u`；加载完成后 `T1.a()` 在 `f313c` Handler 上 `postDelayed(new M1(t1,1), 18000L)`（失败兜底 1000ms）。
+- 退出屏保时 `HomeActivity.g()` 做 `t1.f313c.removeCallbacksAndMessages(null)` + `t1.f330u.shutdownNow()`；但如果**照片加载回调正好在清理之后完成**，它仍会 `postDelayed(M1)`；18s/1s 后 `M1.run()` → `T1.d()` → `f330u.execute(...)`，线程池已 Terminated → `RejectedExecutionException` 抛主线程 → HomeActivity 崩溃。
+- 触发条件苛刻：屏保为照片模式（本机壁纸跟随 → Photos）、且退出时恰有照片加载在途（或空图重试）。所以**只是偶发**，平时屏保正常。本次恰逢 10:22:06.5 遥控器 HID 重连等事件在屏保启动后很快打断，命中竞态。
+- 这是 Aerial Lite 1.55 自身的竞态 bug，不是系统问题；导致这一次 **HOME 重启 + 冷启 Aerial 7.5s**。**保留 Aerial 屏保，不禁用**（`screensaver_minutes=2` 保持不变）。若日后要根治：smali 里给 `T1.d()` 加 `if (f330u.isShutdown()) return;` 或 catch `RejectedExecutionException`（需重签，未做）。
 
 ## 3. 优化候选（按性价比）
 
 | # | 优化 | 预计收益 | 风险/说明 |
 |---|---|---|---|
-| 1 | `screensaver_minutes=0`（Aerial 内部屏保关闭） | 消除 2 分钟后的崩溃 + HOME 重拉 + 冷启 7.5s | 低，仅改 `settings.xml` 并重启 Aerial |
-| 2 | 跳过 appdaemon DaemonActivity：禁用其 HOME 入口（`pm disable com.stv.appdaemon/.ui.DaemonActivity`），并禁用 deskplatform 的 `ExternalJumpActivity`、litemode 的 `HomeActivity`，让 `com.letv.lekids/HomeActivity` 成为唯一 HOME | 省掉 DaemonActivity 启动/转发（本轮 START→Aerial 显示约 4.1s 中约 2s 是 appdaemon 环节） | 中：需确认 HOME 键、boot 广播等；此前实测只禁 4 个 HOME 组件可正常开机（18:06 验证过 boot_completed=1），但“自动进 Aerial”未在最终方案中验证；appdaemon 包本身要保留（其他服务可能依赖） |
-| 3 | 清理 `/data/app`：当前约 418MB、20+ 个 APK（含 45MB 百度网盘、51MB letvlive、51MB unityplayer、24MB cibn、10MB leso 等系统更新版与用户应用） | PMS `data` 扫描 7s 是开机最大单段；卸载不用的应用/更新可缩短 | 中：涉及用户应用；系统更新版卸载会回退系统版本（部分可能被 OTA 影响） |
-| 4 | 精简开机广播/服务（参考 s50air-aerial 的 36 包清单） | 减少开机后进程/广播竞争 | 中高：**不能禁 `com.stv.helper.service`**（AMS `mTvMasterProxy` 绑定对象，禁了会导致前台应用被判非法被 force-stop）；此前禁 appdaemon/deskplatform/lekids/litemode/bootadmanager 整包会卡开机，只可组件级或非核心包 |
-| 5 | 其它 | 有限 | kernel/init 7s、zygote 1.4s 改不动；开机视频已截断；bootanimation 32 帧循环只到 boot 完，无额外耗时 |
+| 1 | 跳过 appdaemon DaemonActivity：禁用其 HOME 入口（`pm disable com.stv.appdaemon/.ui.DaemonActivity`），并禁用 deskplatform 的 `ExternalJumpActivity`、litemode 的 `HomeActivity`，让 `com.letv.lekids/HomeActivity` 成为唯一 HOME | 省掉 DaemonActivity 启动/转发（本轮 START→Aerial 显示约 4.1s 中约 2s 是 appdaemon 环节） | 中：需确认 HOME 键、boot 广播等；此前实测只禁 4 个 HOME 组件可正常开机（18:06 验证过 boot_completed=1），但“自动进 Aerial”未在最终方案中验证；appdaemon 包本身要保留（其他服务可能依赖） |
+| 2 | 清理 `/data/app`：当前约 418MB、20+ 个 APK（含 45MB 百度网盘、51MB letvlive、51MB unityplayer、24MB cibn、10MB leso 等系统更新版与用户应用） | PMS `data` 扫描 7s 是开机最大单段；卸载不用的应用/更新可缩短 | 中：涉及用户应用；系统更新版卸载会回退系统版本（部分可能被 OTA 影响） |
+| 3 | 精简开机广播/服务（参照常见精简清单） | 减少开机后进程/广播竞争 | 中高：**不能禁 `com.stv.helper.service`**（AMS `mTvMasterProxy` 绑定对象，禁了会导致前台应用被判非法被 force-stop）；此前禁 appdaemon/deskplatform/lekids/litemode/bootadmanager 整包会卡开机，只可组件级或非核心包 |
+| 4 | 其它 | 有限 | kernel/init 7s、zygote 1.4s 改不动；开机视频已截断；bootanimation 32 帧循环只到 boot 完，无额外耗时 |
 
 ## 4. 本轮未做的改动
 
 - 未改 HOME 组件（保持现状：DaemonActivity → Aerial）。
 - 未清 `/data/app`。
-- 建议优先执行 #1；如需要，我可下一步做 #1 并实测重启对比。
+- Aerial 内部屏保保持开启（`screensaver_minutes=2`，不禁用）；如需进一步优化可从 #1 起实测。

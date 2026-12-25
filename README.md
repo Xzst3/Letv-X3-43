@@ -13,8 +13,7 @@
 | 15s 乐融开机广告 | 真身 `/tvconfig/video.ts`，截断为 0 | [docs/03](docs/03-ads-and-ad-screensaver.md) |
 | 系统广告屏保 | `com.stv.screenflyter` 4 个入口组件已禁用；`screen_off_timeout=-2`（框架按永不超时处理） | [docs/03](docs/03-ads-and-ad-screensaver.md) / [docs/06](docs/06-screensaver-power-dream.md) |
 | 换桌面 Aerial | Aerial Lite 改包名 `com.letv.lekids`（appdaemon 白名单内）+ `Launcher.xml` 锁定，开机进 Aerial | [docs/04](docs/04-launcher-aerial.md) |
-| 开机链路分析 | 内核→Aerial 约 20s；发现 Aerial 自家屏保 2 分钟时 `RejectedExecutionException` 崩溃导致 HOME 重拉（+7.5s） | [docs/05](docs/05-boot-analysis.md) |
-| 信号源 / 开机进 HDMI | `com.stv.signalsourcemanager/.MainActivity` + `extraPort="HDMI 1"` 可直切；开机自启需额外层 | [docs/07](docs/07-hdmi-signal-source.md) |
+| 开机链路分析 | 内核→Aerial 约 20s；Aerial 自家屏保偶发 `RejectedExecutionException` 竞态崩溃导致 HOME 重拉（+7.5s） | [docs/05](docs/05-boot-analysis.md) |
 | 工具与方法 | 自写 ext4/lzop 读取、jadx/apktool、setsid 绕过“秒杀进程”、备份清单 | [docs/08](docs/08-tools-and-methods.md) |
 
 ## 仓库结构
@@ -22,13 +21,11 @@
 ```
 README.md
 docs/
-  01-device-firmware-backup.md   设备信息、分区、备份、固件对比
   02-root-adb.md                 无 ADB 入口的经过、CVE-2013-6282 原理与实现、持久化
   03-ads-and-ad-screensaver.md   开机视频、fastplay、screenflyter 广告屏保链路与禁用
   04-launcher-aerial.md          appdaemon 白名单、com.letv.lekids clone、Launcher.xml
-  05-boot-analysis.md            本次开机时间线、Aerial 崩溃、优化候选
+  05-boot-analysis.md            本次开机时间线、Aerial 屏保竞态崩溃、优化候选
   06-screensaver-power-dream.md  屏幕超时/休眠链路、22:31 黑屏复盘、Aerial 屏保、Dream 方案
-  07-hdmi-signal-source.md       信号源直切接口、开机进 HDMI 方案、s50air-aerial 参考
   08-tools-and-methods.md        ext4/lzop、telnet 2345、秒杀进程绕过、日志轮转等
   09-timeline-references.md      时间线与参考链接/致谢
 exploits/                        exploit.c / su.c / kdm_hook.sh（本机实际使用版本）

@@ -50,7 +50,7 @@ settings put system screen_off_timeout -2
   3. `C0029h0.java:96`：设置页“立即开始”
 - 生命周期：`onPause()` 置 `f840q=false` 并 `removeCallbacks(M)` → **别的 App 前台时绝不会进 Aerial 屏保**；`onResume()` 重新 `v()` 计时；`dispatchKeyEvent` 每次按键都 `v()` 重置计时。
 - 配置：`settings.xml` 的 `screensaver_minutes` 默认 5，可选 `[2,5,10,20,0(从不)]`；当前设为 2。
-- 已知 bug：见 `05-boot-analysis.md` §2 —— 屏保退出时 `HomeActivity.g()` 调 `t1.f330u.shutdownNow()`，挂起的 `M1.run → T1.d → f330u.execute` 抛 `RejectedExecutionException` 崩溃。**建议 `screensaver_minutes=0`**。
+- 已知 bug：见 `05-boot-analysis.md` §2 —— 屏保退出时 `HomeActivity.g()` 调 `t1.f330u.shutdownNow()`，若照片加载回调此时尚未完成，随后 `M1.run → T1.d → f330u.execute` 抛 `RejectedExecutionException` 崩溃。**属偶发竞态**（仅照片加载在途且恰好被打断时触发），平时屏保正常；**保留 Aerial 屏保，不禁用**（`screensaver_minutes=2` 不变）。根治可 smali 修 `T1.d()` 加 shutdown 判断/异常捕获。
 
 ## 4. Android Dream（Daydream）方案分析（未实施）
 

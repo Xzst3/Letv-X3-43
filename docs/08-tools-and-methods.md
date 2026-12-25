@@ -4,8 +4,7 @@
 
 - `rom/ext4.py`：纯 Python ext4 只读（superblock/inode/extents）；注意**目录 inode 也走 extents**（初版只判普通文件读到全 0）。用法：`python ext4.py <img> "/"` 浏览。
 - `rom/lzop.py` / `extract_system.py` / `extract_orig.py`：MStar 固件包内 system 的 lzop 分段：**块长度大端**、**每块前 4 字节校验（未压缩块也有）**、flag 0x0e 等私有位。
-- 从 `LetvUpgrade.bin` 解出：`orig_system.img`(461MB)/`slim_system.img`(402MB)、`*_tvconfig.img`。
-- 2024 固件 / 设备分区的差异见 `01`、`legacy/备份说明.md`。
+- 设备分区的备份与 md5 见 `legacy/备份说明.md`。
 - 从 2019 备份镜像提取 APK/JAR：`backup/system_2019_512M.img`（精确对应设备系统）用 `ext4.py` 读 `/app/...`、`/framework/...` 到 `rom/dev2019/`（GlobalSetting、StvScreenSaver、services.jar、SignalSourceManager、MTvSettingFactory/UI 等）。
 
 ## 2. 反编译工具链

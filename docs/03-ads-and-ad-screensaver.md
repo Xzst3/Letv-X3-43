@@ -3,7 +3,7 @@
 ## 1. 15 秒“乐融”开机视频
 
 - 真身：`/tvconfig/video.ts`（设备原版 6,301,384 B，MPEG-TS，2019-07-24）。不是 `/fastplay` 那套（那是 tvos 的 `adconf.xml`/`ordinary/ad_*.ts` 另一层）。
-- 依据：2024 极简固件的 `tvconfig` 里该文件 size=0，且 `boot.ini` 的 LOGO_ON/MUSIC_ON 未改 → 作者去广告做法就是截断它。
+- 依据：把 `/tvconfig/video.ts` 截断为 0 后重启，用户确认 15s 广告消失；原文件已完整备份（见下）。
 - 操作：
   ```
   busybox mount -o remount,rw /tvconfig
