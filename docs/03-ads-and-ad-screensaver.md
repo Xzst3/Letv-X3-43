@@ -45,3 +45,21 @@
 
 - 关掉 screenflyter 后，4 分钟到点若无人操作会直接 `Asleep`（屏幕黑），不会再弹广告；由于又设置了 `screen_off_timeout=-2`，现在不会自动睡。
 - 安全提醒：在 root shell 里**不要注入 `KEYCODE_POWER(26)`**：这台电视在睡眠/待机态下会走 ShutdownThread 关机（2026-12-24 22:56 实测教训）。
+
+## 4. 2026-12-25 精简：卸载更新 + 整包禁用 7 个包
+
+每个先 `pm uninstall`（卸 /data 更新版，Success，回退 /system 内置版）再 `pm disable`（整包禁用）。真实应用名用 aapt 读 APK 核对：
+
+| 包名 | 真实应用名 | 大小 | 说明 |
+|---|---|---|---|
+| com.stv.reportlog | StvLogReport | 10.7MB | 无图标无启动页，系统日志上报 |
+| com.stv.screenflyter | （无 label） | 5.7MB | 系统广告屏保（4 组件此前已禁） |
+| com.stv.feedback | 问题反馈 | 3.1MB | FeedbackActivity |
+| com.le.lepay.tv | 乐购 | 6.2MB | 乐视商城/购物（非“乐视支付”） |
+| com.letv.leso | 万象搜索 | 4.5MB | 搜索（WelcomeActivity） |
+| com.kuyun.common.androidtv | 酷云TV | 3.5MB | 系统更新版 |
+| com.stv.smartControl | 多屏看看 | 16.1MB | 投屏/多屏互动（Hpplay 乐播 SDK），确认无用后删除 |
+
+**保留/未动**（已核对真实名称）：`com.tv.screenmaster`=电视屏幕大师（屏幕检测/校准，非投屏）、`com.lap.devicescanner`=设备优化、`com.letv.combine`=combine-player（戏曲/广场舞+订单/支付/播放历史类内容 App，无桌面入口，`BurrowProxyActivity` 需要外部跳转参数，直接启动 `MineActivity` 报 NPE `JumpConfig.isDance:76`）、`com.letv.tvos.intermodal`=联运服务、`com.stv.bootadmanager`=广告管理、`com.letv.tvos.appstore`=应用中心、`com.stv.systemupgrade`=系统更新、`com.stv.t2.account`=超级电视账号、`com.stv.ucenter`=个人中心、`com.stv.voice`=超级语音、`com.tvos.store.music`=Music。
+
+效果：`/data/app` 减少约 50MB；PMS data 扫描从 ~7.0s 降到 ~5.6s；禁用后重启无异常日志（见 `05-boot-analysis.md` §5）。

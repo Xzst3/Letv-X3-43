@@ -55,8 +55,32 @@
 | 3 | 精简开机广播/服务（参照常见精简清单） | 减少开机后进程/广播竞争 | 中高：**不能禁 `com.stv.helper.service`**（AMS `mTvMasterProxy` 绑定对象，禁了会导致前台应用被判非法被 force-stop）；此前禁 appdaemon/deskplatform/lekids/litemode/bootadmanager 整包会卡开机，只可组件级或非核心包 |
 | 4 | 其它 | 有限 | kernel/init 7s、zygote 1.4s 改不动；开机视频已截断；bootanimation 32 帧循环只到 boot 完，无额外耗时 |
 
-## 4. 本轮未做的改动
+## 4. 本阶段结论（截至 2026-12-25 上午）
 
-- 未改 HOME 组件（保持现状：DaemonActivity → Aerial）。
-- 未清 `/data/app`。
-- Aerial 内部屏保保持开启（`screensaver_minutes=2`，不禁用）；如需进一步优化可从 #1 起实测。
+- 当时未改 HOME 组件（保持 DaemonActivity → Aerial），未清 `/data/app`。
+- Aerial 内部屏保保持开启（`screensaver_minutes=2`，不禁用）。
+- 后续优化见 §5。
+
+## 5. 2026-12-25 优化实施与重启实测
+
+已实施：
+1. 禁用 4 个 HOME 入口组件（appdaemon `DaemonActivity`、deskplatform `ExternalJumpActivity`、litemode `HomeActivity`、guider `GuideActivity`）→ AMS 直接启动 Aerial（详见 04 §6）
+2. kdm 钩子加 `setprop service.launcher.boot.ready 1`（详见 02 §4.2）
+3. 卸载更新 + 整包禁用 7 个包（reportlog / screenflyter / feedback / le.lepay.tv / letv.leso / kuyun.common.androidtv / smartControl；详见 03 §4）
+4. 试删 `/tvconfig/video.ts`（改名 video.ts.bak）：tvos 仍打印 `AdvertPlayerFinished start bootanimation`，阶段不变；已改回 `video.ts`（内容仍 0 字节）
+
+重启实测对比：
+
+| 指标 | 优化前(12-25 上午) | 优化后(12-25) |
+|---|---|---|
+| boot_progress_start (zygote) | 7011 ms | 7761 ms |
+| PMS system 扫描 | 10171→11409 ms | 10908→12187 ms |
+| **PMS data 扫描耗时** | **~7.0 s** | **~5.6 s** |
+| pms_ready | 18833 ms | 18288 ms |
+| ams_ready | 20149 ms | 19607 ms |
+| enable_screen | 21800 ms | 20754 ms |
+| 进入 Aerial | DaemonActivity 中转（START 12.512→jump 14.500→Displayed 16.620，+1s587ms） | **直接 Displayed +2s780ms（无 DaemonActivity）** |
+| BOOT_COMPLETED | ~90 s（靠 `MSG_BOOT_COMPLETE_MAX` 强制） | **systemReady 后 ~31 s**（14:21:08.936 首次 `sendBootCompleted false` → 14:21:40.294 `launcher boot 1, true` → 14:21:40.410 广播） |
+
+- 7 包禁用后日志无异常；Aerial 屏保竞态崩溃未再出现（偶发）
+- 最终状态与回滚见 `10-final-state.md`

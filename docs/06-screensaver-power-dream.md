@@ -67,3 +67,4 @@ settings put system screen_off_timeout -2
   - 否决原因：屏保实际是“HomeActivity 在前台显示屏保视图”，退出后落在 Aerial 主页，**无法回到原来的 App**（如云视听）。
   - 真正“退出回原 App”要用 Dream 窗口自己渲染（独立 DreamService App，重写视觉效果），工作量大，未做。
 - 相关源码/实验：`rom/dev2019/services_jadx`（2019 services.jar 反编译）、`rom/dev2019/ss_jadx`（StvScreenSaver 反编译）、`launcher/aerial_jadx`（Aerial 反编译）。
+- 2026-12-25 补充：`com.stv.screenflyter` 已整包禁用并卸载更新版；Aerial 自带屏保保留（`screensaver_minutes=2`），其偶发竞态崩溃报告整理在本地 `Aerial-screensaver-crash-report.md`（未打补丁）。

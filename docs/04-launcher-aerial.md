@@ -67,3 +67,16 @@
 见 `legacy/RESCUE.md` §9 与 `legacy/备份说明.md` §五。核心回滚：
 - 恢复亲子应用：`mv /system/app/LeKids.apk.bak /system/app/LeKids.apk`（rw remount）+ `pm install /data/local/backup/lekids_update_5.7.8.1.apk`
 - 恢复桌面配置：`chattr -i Launcher.xml` 后改回 `launcher=com.stv.deskplatform`；重装原版 `aerial-lite.apk`
+
+## 6. 2026-12-25：跳过 DaemonActivity（4 个 HOME 入口已禁用）
+
+禁用 4 个 HOME 候选（组件级、可逆）：
+```
+pm disable com.stv.appdaemon/.ui.DaemonActivity
+pm disable com.stv.deskplatform/.ui.activity.ExternalJumpActivity
+pm disable com.stv.litemode/com.stv.litehome.activity.HomeActivity
+pm disable com.stv.guider/.activities.GuideActivity
+```
+- `com.stv.guider/.activities.GuideActivity`（StvGuider.apk，系统引导页）是测试 `am start HOME` 时发现的隐藏第 4 个 HOME 候选，必须一并禁，否则 HOME 会落到引导页。
+- 验证：`am start -a android.intent.action.MAIN -c android.intent.category.HOME` 直接落到 `com.letv.lekids/app.orchard.tv.lite.HomeActivity`；重启日志无 DaemonActivity，直接 `Displayed com.letv.lekids/...HomeActivity: +2s780ms`。
+- 回滚：`pm enable` 上述 4 个组件。

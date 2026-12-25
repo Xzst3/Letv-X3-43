@@ -9,6 +9,7 @@
 - **12-24 22:31 / 22:56**：黑屏复现；查旧日志定位 22:31:04 `Going to sleep due to screen timeout`（云视听解码器超时丢 wakelock 引起）；22:56 的 ShutdownThread 实为误注入 KEYCODE_POWER；随后 `screen_off_timeout=-2`。
 - **12-24 深夜**：分析 Dream（Daydream）方案与 Aerial 复用可行性（放弃 A 方案：退出屏保不能回原 App）；更新 `RESCUE.md`/`备份说明.md`。
 - **12-25**：开机日志分析：`boot_progress` 时间线（kernel→Aerial ≈20s，PMS data 扫描 7s）；发现 Aerial 自家屏保偶发 `RejectedExecutionException` 竞态崩溃致使 HOME 重拉 + 冷启 7.5s；保留 Aerial 屏保（不禁用）；整理本仓库并推送。
+- **12-25（优化与收尾）**：禁用 4 个 HOME 入口（含 guider）+ 钩子加 `service.launcher.boot.ready=1` + 卸载更新并禁用 7 包（StvLogReport / screenflyter / 问题反馈 / 乐购 / 万象搜索 / 酷云TV / 多屏看看）；试改名 video.ts 无效果已改回；重启实测无 DaemonActivity、data 扫描 7.0→5.6s、BOOT_COMPLETED ~31s；整理最终状态文档；同固件 S50 Air 可直接复用。
 
 ## 关键文件（本机，未全部入仓库）
 

@@ -60,11 +60,13 @@
   $BB uptime >> /data/local/qoder_hook.log 2>&1
   $BB telnetd -l /system/bin/sh -p 2345 >/dev/null 2>&1 &
   setprop ctl.start adbd
+  setprop service.launcher.boot.ready 1
   ( $BB sleep 5; $BB mkdir -p /data/media/kdmConfig/upgrade; \
     $BB cp /tvservice/kdm_hook.sh /data/media/kdmConfig/upgrade/update.sh; \
     $BB chmod 0755 /data/media/kdmConfig/upgrade/update.sh ) >/dev/null 2>&1 &
   ```
 - 结果：每次开机 telnet 2345 即 `uid=0 CapBnd=CapEff=ffffffffffffffff`，且 `update.sh` 5 秒后自我重建（重启实测两轮以上）。
+- 2026-12-25 在钩子中增加 `setprop service.launcher.boot.ready 1`（master md5 `4d54b6e13f85818641e0d74eea379b83`，原版见 `hook/kdm_hook.sh.orig` 本地文件）：AMS `sendBootCompleted()` 必须等该属性，否则要等 90s 强制分支；实测 BOOT_COMPLETED 从 ~90s 提前到 systemReady 后 ~31s。
 - 注意：脚本必须用 `/system/bin/busybox`（完整版 348 applet）；App 目录里那个 busybox 只有 8 个 applet，会失败。
 
 ### 4.3 `/tvservice/su`（给 adb shell 用）

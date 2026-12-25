@@ -1,6 +1,6 @@
 # Letv X3-43 (mstarnapoli) — 改动清单 / 风险 / 回滚 / 救援
 
-最后更新: 2026-12-24 深夜（已补充换桌面/广告屏保/自动熄屏关闭等改动，详见 §9）
+最后更新: 2026-12-25（§9 = 12-24 换桌面/去广告屏保/关闭自动熄屏；§10 = 12-25 开机优化与最终状态）
 
 ---
 
@@ -220,3 +220,38 @@ busybox dd if=/data/local/backup/boot.img of=/dev/block/mmcblk0p7 bs=64k
 - 恢复屏幕超时：`settings put system screen_off_timeout 240000`
 - 恢复原亲子应用：`mv /system/app/LeKids.apk.bak /system/app/LeKids.apk`（remount rw 后）；/data 里的更新版需从 `/data/local/backup/lekids_update_5.7.8.1.apk` 装回（`pm install`）
 - 恢复桌面配置：`Launcher.xml` 改回 `launcher=com.stv.deskplatform`（先 `chattr -i`）；重新安装原版 `aerial-lite.apk` 可恢复旧 Aerial
+
+---
+
+## 10. 2026-12-25 开机优化与最终状态
+
+### 10.1 已做的优化（重启后已验证）
+- **跳过 DaemonActivity**：禁用 4 个 HOME 入口组件，AMS 开机直接启动 Aerial（`Displayed com.letv.lekids/...HomeActivity: +2s780ms`，日志无 DaemonActivity）：
+  - `com.stv.appdaemon/.ui.DaemonActivity`
+  - `com.stv.deskplatform/.ui.activity.ExternalJumpActivity`
+  - `com.stv.litemode/com.stv.litehome.activity.HomeActivity`
+  - `com.stv.guider/.activities.GuideActivity`（隐藏的第 4 个 HOME 候选，`am start HOME` 测试时发现）
+- **kdm 钩子增加 `setprop service.launcher.boot.ready 1`**（`/tvservice/kdm_hook.sh` + `/data/media/kdmConfig/upgrade/update.sh`，md5 `4d54b6e13f85818641e0d74eea379b83`；原版备份在 `hook/kdm_hook.sh.orig`）：
+  - AMS `sendBootCompleted` 等该属性；原来没人置位、要等 90s 强制分支（`MSG_BOOT_COMPLETE_MAX`）
+  - 实测：首次 `sendBootCompleted false` 14:21:08.936 → `launcher boot 1, true` 14:21:40.294 → GlobalReceiver 收到 BOOT_COMPLETED 14:21:40.410（systemReady 后 ~31s，省 ~53s）
+- **精简 7 个包**（`pm uninstall` 卸 /data 更新版 + `pm disable` 整包禁用）：
+  - `com.stv.reportlog`（StvLogReport）
+  - `com.stv.screenflyter`（系统广告屏保；4 组件此前已禁）
+  - `com.stv.feedback`（问题反馈）
+  - `com.le.lepay.tv`（乐购）
+  - `com.letv.leso`（万象搜索）
+  - `com.kuyun.common.androidtv`（酷云TV）
+  - `com.stv.smartControl`（多屏看看；投屏/多屏互动，确认无用）
+- **`/tvconfig/video.ts` 试改名**（→video.ts.bak）验证 tvos AdvertPlayer 阶段不变后，**已改回** `video.ts`（仍 0 字节）
+
+### 10.2 2026-12-25 重启实测（对比上次）
+- 无 DaemonActivity；Aerial 直接 `Displayed +2s780ms`
+- boot_progress(ms)：zygote 7761；pms_system_scan 10908 → pms_data_scan 12187 → scan_end 17787 → **data 扫描 5.6s（上次 7.0s，省 1.4s）**；ams_ready 19607（上次 20149）；enable_screen 20754（上次 21800）
+- BOOT_COMPLETED 于 systemReady 后 ~31s（原 ~90s）
+- 7 个包禁用后无异常日志；Aerial 自带屏保竞态崩溃仅偶发，**保留屏保不禁用**（`screensaver_minutes=2`），报告见 `Aerial-screensaver-crash-report.md`
+
+### 10.3 保留未动 / 未做
+- 保留：`com.tv.screenmaster`（电视屏幕大师）、`com.lap.devicescanner`（设备优化）、`com.letv.combine`（combine-player，无正常入口、缺参数 NPE）、`com.letv.tvos.intermodal`（联运服务）、`com.stv.bootadmanager`（广告管理）等
+- 未做：Dream 屏保 App、Aerial 崩溃 smali 修复、OTA 防护
+- 同固件机型（如 S50 Air）可复用同一思路（包名/路径/组件一致）
+- 本次修改任务告一段落，设备最终状态以本节为准
