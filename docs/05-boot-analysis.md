@@ -63,8 +63,10 @@
 
 ## 5. 2026-12-25 优化实施与重启实测
 
+> ⚠ **2026-12-27 更正**：本节第 1 项中禁用的 `com.stv.appdaemon/.ui.DaemonActivity` 已恢复启用（物理主页键写死经 `DesktopManagerService.startDockOrHome → createLauncherIntent() → com.stv.appdaemon/.ui.DaemonActivity`），并设 `Settings.Secure.device_guided=1`（否则两个 HOME 候选会弹选择器）。最终开机链路为 `AMS → DaemonActivity → appdaemon → Aerial`（比跳过约多 0.8–1.5s）。下文“直接 Displayed（无 DaemonActivity）”为 12-25 历史结果。详见 [11-signalhelper-and-homekey.md](11-signalhelper-and-homekey.md)。
+
 已实施：
-1. 禁用 4 个 HOME 入口组件（appdaemon `DaemonActivity`、deskplatform `ExternalJumpActivity`、litemode `HomeActivity`、guider `GuideActivity`）→ AMS 直接启动 Aerial（详见 04 §6）
+1. 禁用 4 个 HOME 入口组件（appdaemon `DaemonActivity`、deskplatform `ExternalJumpActivity`、litemode `HomeActivity`、guider `GuideActivity`）→ AMS 直接启动 Aerial（详见 04 §6；⚠ 12-27 已恢复 `DaemonActivity`，仅 3 个保持禁用，见 docs/11）
 2. kdm 钩子加 `setprop service.launcher.boot.ready 1`（详见 02 §4.2）
 3. 卸载更新 + 整包禁用 7 个包（reportlog / screenflyter / feedback / le.lepay.tv / letv.leso / kuyun.common.androidtv / smartControl；详见 03 §4）
 4. 试删 `/tvconfig/video.ts`（改名 video.ts.bak）：tvos 仍打印 `AdvertPlayerFinished start bootanimation`，阶段不变；已改回 `video.ts`（内容仍 0 字节）

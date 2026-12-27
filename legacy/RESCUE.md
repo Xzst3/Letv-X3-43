@@ -255,3 +255,15 @@ busybox dd if=/data/local/backup/boot.img of=/dev/block/mmcblk0p7 bs=64k
 - 未做：Dream 屏保 App、Aerial 崩溃 smali 修复、OTA 防护
 - 同固件机型（如 S50 Air）可复用同一思路（包名/路径/组件一致）
 - 本次修改任务告一段落，设备最终状态以本节为准
+
+---
+
+## 11. 2026-12-27 后续修复：信号源崩溃（SignalHelper）+ 物理主页键恢复（DaemonActivity）
+
+- **信号源崩溃**：Aerial 桌面不设 `DesktopManager` 标签 → 重启后 `getEnabledDesktopTags()` 为 null → SSM `SourceBase.enableSignalDesktop()` for-each 空指针 → 按信号源键点选报 “SignalSourceManager 已停止运行”（栈：`SourceBase.enableSignalDesktop(SourceBase.java:1300) ← MainActivity.onResume(MainActivity.java:338)`）。
+  - 修复：装独立应用 `com.stv.signalhelper` v1.1（APK `out/SignalHelper-com.stv.signalhelper-v1.1.apk`，md5 `b43c92678c30dcf9fe63a890b5a3f124`；源码 `s50air_work/signalhelper/`）：开机 `BootReceiver` 与选择页启动时反射 `DesktopManager.setEnabledDesktopTags(new String[]{"none"})` + `setCurrentDesktopScreen("none")`（非 null 且不含 `signal` → 不崩；SSM 的 BACK 直接 finish 回 Aerial 不弹源列表）；`SourcePickerActivity`（“信号源”图标）动态列 `getSupportInput()` 支持的源，选源后带 `extraPort` 拉起 SSM 并退出自己。
+  - 实测：设标签日志 `SignalHelper: desktop tags set to [none]`；SSM `extraPort=HDMI 3` 无 FATAL；BACK 回 Aerial；遥控器信号源列表点选正常。
+- **物理主页键没反应**：该固件 HOME 键链路为 `PhoneWindowManager.launchHomeFromHotKey → startDockOrHome → DesktopManager.startDockOrHome → DesktopManagerService.startDockOrHome → createLauncherIntent()`，其中 `setPackage(getLauncherPackageName("com.stv.launcher", "com.stv.appdaemon"))` = `com.stv.appdaemon`，唯一 HOME 组件是 `com.stv.appdaemon/.ui.DaemonActivity`。§10 为跳过中转禁用了它；X3-43 `device_guided=0` 时开机通用 HOME 只剩 Aerial 所以正常，但物理主页键解析不到 DaemonActivity → NPE 被 catch（`Error while switching to desktop`）→ 无反应（当时只测了 `am start HOME`，漏测物理主页键）。
+  - 恢复：`pm enable com.stv.appdaemon/.ui.DaemonActivity` + `settings put secure device_guided 1`（device_guided=1 让 AMS 开机 HOME 也限定到 appdaemon，避免 2 个 HOME 候选弹选择器）。实测主页键 `DaemonActivity → LauncherManager(com.letv.lekids → app.orchard.tv.lite.HomeActivity) → Aerial` 正常。
+  - 结论：§10 的“跳过 DaemonActivity 中转”已回退，开机恢复 `AMS → DaemonActivity → appdaemon → Aerial`（多 ~0.8–1.5s）；其余 3 个 HOME 组件（deskplatform ExternalJumpActivity、litemode HomeActivity、guider GuideActivity）仍禁用。
+- **回滚主页键修复（不建议）**：`settings put secure device_guided 0; pm disable com.stv.appdaemon/.ui.DaemonActivity`；卸载 SignalHelper：`pm uninstall com.stv.signalhelper`。

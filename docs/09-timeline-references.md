@@ -9,6 +9,7 @@
 - **12-24 22:31 / 22:56**：黑屏复现；查旧日志定位 22:31:04 `Going to sleep due to screen timeout`（云视听解码器超时丢 wakelock 引起）；22:56 的 ShutdownThread 实为误注入 KEYCODE_POWER；随后 `screen_off_timeout=-2`。
 - **12-24 深夜**：分析 Dream（Daydream）方案与 Aerial 复用可行性（放弃 A 方案：退出屏保不能回原 App）；更新 `RESCUE.md`/`备份说明.md`。
 - **12-25**：开机日志分析：`boot_progress` 时间线（kernel→Aerial ≈20s，PMS data 扫描 7s）；发现 Aerial 自家屏保偶发 `RejectedExecutionException` 竞态崩溃致使 HOME 重拉 + 冷启 7.5s；保留 Aerial 屏保（不禁用）；整理本仓库并推送。
+- **12-27（后续修复）**：X3-43 安装独立应用 `com.stv.signalhelper` v1.1（设 `DesktopManager` 标签 `{"none"}`，修 SSM `enableSignalDesktop()` 对 null 数组 NPE 导致的“SignalSourceManager 已停止运行”；带“信号源”入口选源；BACK 直接回 Aerial）；恢复 `com.stv.appdaemon/.ui.DaemonActivity` 并设 `device_guided=1` 修物理主页键（HOME 键写死走 `DesktopManagerService.startDockOrHome → createLauncherIntent() → com.stv.appdaemon`；12-25 跳过中转时漏测物理键）。详见 docs/11。
 - **12-25（优化与收尾）**：禁用 4 个 HOME 入口（含 guider）+ 钩子加 `service.launcher.boot.ready=1` + 卸载更新并禁用 7 包（StvLogReport / screenflyter / 问题反馈 / 乐购 / 万象搜索 / 酷云TV / 多屏看看）；试改名 video.ts 无效果已改回；重启实测无 DaemonActivity、data 扫描 7.0→5.6s、BOOT_COMPLETED ~31s；整理最终状态文档；同固件 S50 Air 可直接复用。
 
 ## 关键文件（本机，未全部入仓库）

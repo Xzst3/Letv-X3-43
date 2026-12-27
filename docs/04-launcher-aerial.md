@@ -70,6 +70,8 @@
 
 ## 6. 2026-12-25：跳过 DaemonActivity（4 个 HOME 入口已禁用）
 
+> ⚠ **2026-12-27 更正**：本节的 `pm disable com.stv.appdaemon/.ui.DaemonActivity` 已于 12-27 恢复启用（该固件物理主页键走 `DesktopManagerService.startDockOrHome → createLauncherIntent()`，包名写死 `com.stv.appdaemon`，必须 DaemonActivity 接住；并设 `device_guided=1` 防开机选择器）。其余 3 个 HOME 组件保持禁用。详见 [11-signalhelper-and-homekey.md](11-signalhelper-and-homekey.md)。下文为 12-25 历史记录。
+
 禁用 4 个 HOME 候选（组件级、可逆）：
 ```
 pm disable com.stv.appdaemon/.ui.DaemonActivity

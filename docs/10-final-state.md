@@ -1,4 +1,6 @@
-# 10 最终状态与回滚（2026-12-25）
+# 10 最终状态与回滚（2026-12-25，2026-12-27 修正）
+
+> ⚠ 2026-12-27 修正：`DaemonActivity` 已恢复启用并设 `device_guided=1`（修物理主页键），新增 `com.stv.signalhelper` 修 SSM 信号源崩溃。最终状态以本文修正条目与 [docs/11](11-signalhelper-and-homekey.md) 为准。
 
 ## 1. 设备最终状态一览
 
@@ -7,7 +9,8 @@
 | root 通道 | kdm 钩子（`/tvservice/kdm_hook.sh` + `/data/media/kdmConfig/upgrade/update.sh`，md5 `4d54b6e13f85818641e0d74eea379b83`）起 2345 全能力 root；`/tvservice/su`；adb 5555（persist 属性） |
 | 钩子新增 | `setprop service.launcher.boot.ready 1` → BOOT_COMPLETED 从 ~90s 提前到 systemReady 后 ~31s |
 | 桌面 | Aerial Lite clone `com.letv.lekids`（`Launcher.xml` launcher/bootlauncher=com.letv.lekids，chattr +i）；`/system/app/LeKids.apk → .bak`；旧 Aerial 已卸；原亲子更新版已卸 |
-| 开机直启 Aerial | 4 个 HOME 入口组件禁用：`com.stv.appdaemon/.ui.DaemonActivity`、`com.stv.deskplatform/.ui.activity.ExternalJumpActivity`、`com.stv.litemode/com.stv.litehome.activity.HomeActivity`、`com.stv.guider/.activities.GuideActivity` |
+| 开机进 Aerial（12-27 修正） | 禁用 3 个 HOME 组件：`com.stv.deskplatform/.ui.activity.ExternalJumpActivity`、`com.stv.litemode/com.stv.litehome.activity.HomeActivity`、`com.stv.guider/.activities.GuideActivity`；**`com.stv.appdaemon/.ui.DaemonActivity` 启用**；`Settings.Secure.device_guided=1`；开机链路 `AMS → DaemonActivity → appdaemon → Aerial`（不再跳过中转；物理主页键依赖 DaemonActivity） |
+| 信号源修复（12-27 新增） | 独立应用 `com.stv.signalhelper` v1.1（versionCode 2，带图标）：`BootReceiver`/选择页设 `DesktopManager` 标签 `{"none"}` → 修 SSM `enableSignalDesktop()` null NPE；SSM BACK 直接 finish 回 Aerial；Aerial 应用列表有“信号源”图标可选支持的输入源 |
 | Aerial 设置 | `large_clock=true`、`screensaver_minutes=2`（屏保偶发竞态崩溃但保留不禁用）、`show_weather=true` |
 | 开机广告 | `/tvconfig/video.ts` 截断为 0（试改名无效果，已改回原名）；`/fastplay` 清理并 chattr +i |
 | 系统广告屏保 | `com.stv.screenflyter` 4 组件禁用 + 整包禁用 + 卸载更新版 |
@@ -26,7 +29,7 @@
 | pms_ready | 18833 ms | 18288 ms |
 | ams_ready | 20149 ms | 19607 ms |
 | enable_screen | 21800 ms | 20754 ms |
-| 进入 Aerial | DaemonActivity → jump → Displayed +1s587ms（START→显示 ~4.1s） | **直接 Displayed +2s780ms（无 DaemonActivity）** |
+| 进入 Aerial | DaemonActivity → jump → Displayed +1s587ms（START→显示 ~4.1s） | 12-25 直接 Displayed +2s780ms（无 DaemonActivity）；**12-27 已恢复 DaemonActivity 中转（多 ~0.8–1.5s）** |
 | BOOT_COMPLETED | ~90 s（强制分支） | **systemReady 后 ~31 s**（14:21:08.936 首次 sendBootCompleted → 14:21:40.294 `launcher boot 1, true` → 14:21:40.410 GlobalReceiver 收到） |
 
 - 删 `video.ts` 试验：tvos 仍打印 `AdvertPlayerFinished start bootanimation`（阶段不变），已把文件名改回 `video.ts`（内容仍 0 字节）
@@ -35,11 +38,16 @@
 ## 3. 回滚命令
 
 ```sh
-# 恢复 4 个 HOME 入口
-pm enable com.stv.appdaemon/.ui.DaemonActivity
+# HOME 组件（当前：DaemonActivity 启用、其余 3 个禁用；12-27 修正）
+# 如需恢复被禁的 3 个：
 pm enable com.stv.deskplatform/.ui.activity.ExternalJumpActivity
 pm enable com.stv.litemode/com.stv.litehome.activity.HomeActivity
 pm enable com.stv.guider/.activities.GuideActivity
+# 如需回退主页键修复（不建议，会导致主页键失效）：
+# settings put secure device_guided 0
+# pm disable com.stv.appdaemon/.ui.DaemonActivity
+# 卸载信号源修复应用：
+pm uninstall com.stv.signalhelper
 
 # 恢复 7 个被禁用的包（系统内置版仍在 /system；更新版已卸载）
 pm enable com.stv.reportlog com.stv.screenflyter com.stv.feedback
